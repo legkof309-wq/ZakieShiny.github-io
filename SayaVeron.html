@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Soul Auditor - Wheel of Fate</title>
+    <style>
+        * { box-sizing: border-box; transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1); }
+        body { 
+            background-color: #050505; color: #e0e0e0; 
+            font-family: 'Segoe UI', sans-serif; 
+            display: flex; justify-content: center; align-items: center; 
+            min-height: 100vh; margin: 0; padding: 20px; overflow-x: hidden;
+        }
+        #main-container { 
+            background: rgba(17, 17, 17, 0.98); padding: 30px; border-radius: 28px; 
+            border: 1px solid #333; box-shadow: 0 30px 60px rgba(0,0,0,0.95); 
+            width: 100%; max-width: 700px; text-align: center;
+        }
+
+        /* STAMINA & TIMER */
+        .stamina-ui { margin-bottom: 20px; font-weight: bold; }
+        #timer-display { color: #ffaa00; font-family: monospace; display: none; margin-top: 5px; font-size: 0.8rem; }
+
+        /* GACHA ANIMATION WHEEL */
+        #wheel-container { 
+            height: 100px; overflow: hidden; position: relative; 
+            margin: 20px 0; display: none; background: #000;
+            border-top: 2px solid #333; border-bottom: 2px solid #333;
+        }
+        #wheel-strip { position: absolute; width: 100%; top: 0; left: 0; }
+        .wheel-item { 
+            height: 100px; line-height: 100px; font-size: 2.5rem; 
+            font-weight: 900; text-transform: uppercase; letter-spacing: 5px;
+        }
+
+        /* TIER COLORS */
+        .t-Normal { color: #8b949e; }
+        .t-Unik { color: #d29922; }
+        .t-Gila { color: #ff3e3e; text-shadow: 0 0 15px #ff3e3e; }
+        .t-Langka { color: #3fb1ff; text-shadow: 0 0 15px #3fb1ff; }
+        .t-Super { color: #f2f749; text-shadow: 0 0 20px #f2f749; }
+        .t-Mythic { color: #ff00ff; text-shadow: 0 0 25px #ff00ff; }
+        .t-Legend { color: #ffaa00; text-shadow: 0 0 30px #ffaa00; }
+        .t-God { color: #ffffff; text-shadow: 0 0 35px #fff; }
+        .t-Secret { color: #ff0000; animation: glitch 0.2s infinite; text-shadow: 2px 2px #0f0; }
+
+        @keyframes glitch { 0%{transform:translate(0)} 50%{transform:translate(3px,-3px)} 100%{transform:translate(-3px,3px)} }
+
+        input { background: #000; border: 2px solid #444; color: #00ff00; padding: 18px; border-radius: 15px; width: 100%; text-align: center; font-size: 1.2rem; outline: none; margin-bottom: 15px; }
+        .btn { background: #fff; color: #000; border: none; padding: 18px 30px; border-radius: 15px; font-weight: 900; cursor: pointer; width: 100%; text-transform: uppercase; }
+        .btn:disabled { background: #222; color: #555; cursor: not-allowed; }
+        
+        #result-text { font-size: 1rem; line-height: 1.8; padding: 30px; background: rgba(0,0,0,0.8); border-radius: 20px; border: 1px solid #333; text-align: justify; margin-bottom: 20px; }
+        .promo-box { color: #00ff00; background: rgba(0,255,0,0.05); padding: 15px; border: 1px dashed #00ff00; border-radius: 12px; margin-bottom: 20px; font-size: 0.9rem; font-style: italic; }
+    </style>
+</head>
+<body>
+
+    <div id="main-container">
+        <h2 id="display-name" style="margin:0; letter-spacing: 5px; color: #444;">SOUL AUDITOR</h2>
+        
+        <div class="stamina-ui">
+            STAMINA: <span id="hearts">❤️❤️❤️</span>
+            <div id="timer-display">RECHARGE: <span id="time-left">03:00</span></div>
+        </div>
+
+        <div id="input-area">
+            <input type="text" id="targetName" placeholder="NAMA SUBJEK..." maxlength="20">
+            <button id="btn-start" class="btn" onclick="mulaiAudit()">MULAI ANALISIS</button>
+        </div>
+
+        <div id="wheel-container">
+            <div id="wheel-strip"></div>
+        </div>
+
+        <div id="result-area" style="display: none;">
+            <div id="tier-output" style="font-size: 4rem; font-weight: 900; margin-bottom: 10px;"></div>
+            <div id="result-text"></div>
+            <div class="promo-box">
+                "Perlihatkan ke story wa mu dan sebarkan link ini siapa tau ada yang lebih rendah dari mu"
+            </div>
+            <button class="btn" onclick="gachaUlang()">AUDIT LAGI</button>
+            <button id="btn-reset" class="btn" style="background:transparent; color:#555; border:1px solid #333; margin-top:10px;" onclick="resetNama()">GANTI SUBJEK (TERKUNCI)</button>
+        </div>
+    </div>
+
+    <script>
+        let stamina = 3;
+        let isRecharging = false;
+        let activeName = "";
+        const tiers = ["Normal", "Unik", "Gila", "Langka", "Super", "Mythic", "Legend", "God"];
+
+        const database = {
+            "Normal": [
+                "Analisis menunjukkan bahwa struktur jiwamu berada dalam kondisi yang sangat stabil dan konvensional. Kamu adalah tipe individu yang sangat menghargai rutinitas dan keamanan kognitif di atas segalanya. Dalam ekosistem sosial, keberadaanmu berfungsi sebagai pilar stabilitas yang menjaga segalanya tetap pada jalurnya, meskipun terkadang kamu merasa terjebak dalam arus yang monoton.",
+                "Sistem mendeteksi bahwa parameter pemikiranmu mengikuti jalur fungsionalitas manusia standar tanpa adanya anomali yang signifikan. Kamu memiliki kemampuan yang luar biasa dalam mengikuti protokol dan norma masyarakat tanpa menimbulkan percikan konflik. Jiwamu adalah definisi dari harmoni yang pasif, di mana kepuasan ditemukan dalam hal-hal yang sudah pasti dan terukur dengan jelas.",
+                "Audit kognitif mengonfirmasi bahwa kepribadianmu sangat praktis dan realistis. Kamu cenderung menolak spekulasi abstrak yang tidak memiliki hasil instan. Hal ini menjadikanmu sosok yang dapat diandalkan dalam tugas-tugas terstruktur, meskipun sistem mencatat adanya potensi kreativitas yang seringkali kamu tekan demi menjaga citra normalitas di hadapan publik.",
+                "Kamu adalah manifestasi dari keseimbangan yang teratur. Jiwamu tidak mencari drama atau guncangan eksistensial, melainkan ketenangan dalam lingkaran sosial yang aman. Audit menyarankan agar kamu sesekali mencoba keluar dari zona nyaman, karena di balik lapisan normalitasmu yang tebal, terdapat potensi yang belum tereksplorasi secara penuh oleh kesadaranmu sendiri.",
+                "Pemindaian menyeluruh menunjukkan bahwa jiwamu bergerak sinkron dengan arus kehidupan pada umumnya. Kamu memiliki resistensi yang tinggi terhadap stres karena kamu tidak membiarkan anomali eksternal mengganggu kedamaian batinmu. Meskipun dianggap biasa oleh sistem, keteguhanmu dalam mempertahankan kewarasan standar adalah aset yang sangat langka di era kekacauan informasi ini."
+            ],
+            "Unik": [
+                "Sistem mendeteksi adanya korsleting logika yang sangat menarik dalam sirkuit pemikiranmu. Kamu tidak melihat dunia dengan cara yang lurus; bagimu, setiap sudut kenyataan memiliki bayangan yang lucu atau ganjil. Kamu seringkali menjadi pusat perhatian bukan karena kekuatan, melainkan karena caramu merespons situasi dengan cara yang tidak pernah terpikirkan oleh orang normal di sekitarmu.",
+                "Audit menemukan adanya 'bug' kreatif yang sangat dominan dalam struktur jiwamu. Kamu memiliki selera humor yang sangat spesifik dan terkadang hanya bisa dimengerti oleh dirimu sendiri. Ketidakteraturan ini bukanlah sebuah cacat, melainkan sebuah fitur yang membuat kepribadianmu sulit untuk diprediksi oleh algoritma sosial manapun. Kamu adalah anomali yang menyenangkan dalam sistem.",
+                "Kamu memiliki kecenderungan untuk melakukan hal-hal ganjil hanya karena ingin melihat reaksi dunia. Jiwamu bosan dengan aturan lama yang kaku, sehingga kamu sering menciptakan aturan kecilmu sendiri yang seringkali dianggap aneh oleh orang lain. Pemindaian ini menyimpulkan bahwa hidupmu adalah sebuah eksperimen seni yang berjalan, di mana setiap harinya adalah kanvas untuk keanehan baru.",
+                "Seringkali kamu merasa tidak cocok dalam kerumunan, dan itu dikarenakan frekuensi jiwamu memang berbeda. Kamu memiliki kemampuan untuk menghubungkan ide-ide yang tidak berhubungan menjadi sesuatu yang absurd namun masuk akal secara personal. Sistem mencatat bahwa duniamu jauh lebih berwarna di dalam kepala dibandingkan dengan realitas fisik yang membosankan yang kamu tinggali saat ini.",
+                "Logikamu seringkali melompat-lompat tanpa pola yang jelas, menciptakan sebuah pesona eksentrisitas yang kuat. Kamu tidak berusaha untuk menjadi berbeda; kamu memang terlahir dengan persepsi yang sedikit bergeser dari porosnya. Audit ini menunjukkan bahwa kamu adalah bumbu rahasia yang membuat interaksi sosial menjadi tidak terduga dan penuh dengan kejutan kognitif yang segar."
+            ],
+            "Gila": [
+                "PERINGATAN: Sistem mendeteksi instabilitas kognitif tingkat tinggi yang sangat berbahaya. Kamu memiliki kecerdasan yang tajam namun digunakan sebagai senjata untuk memanipulasi atau menghancurkan argumen orang lain. Empatimu tercatat berada pada level minimal, digantikan oleh kalkulasi dingin yang hanya bertujuan untuk kemenangan absolut dalam setiap interaksi yang kamu jalani.",
+                "Audit menunjukkan adanya pola pikir predator intelektual yang sangat kuat. Kamu tidak hanya pintar, tapi kamu juga tahu cara menggunakan kelemahan mental orang lain untuk keuntungan pribadimu. Jiwamu berada dalam kondisi yang sangat liar, menolak segala bentuk otoritas moral dan lebih memilih untuk menciptakan kekacauan yang terkontrol di mana hanya kamulah yang memegang kendali penuh.",
+                "Kewarasanmu berada di ambang batas bawah, namun hal itu justru memberimu keberanian yang destruktif. Kamu memiliki ide-ide radikal yang dapat merusak tatanan sosial jika dibiarkan tanpa pengawasan. Sistem mencatat adanya kepuasan internal saat kamu berhasil meruntuhkan keyakinan orang lain atau saat kamu melihat sistem yang mapan mulai goyah karena tindakan-tindakan provokatifmu.",
+                "Pola pikirmu mencerminkan sosiopat ringan yang sangat fungsional. Kamu mampu berpura-pura normal, namun di balik itu, audit mendeteksi adanya obsesi gelap terhadap kontrol dan dominasi. Kamu tidak mengenal kata kompromi; bagimu, dunia adalah papan catur di mana setiap orang adalah bidak yang bisa dikorbankan demi mencapai ambisi pribadimu yang tidak terbatas.",
+                "Logikamu bekerja seperti mesin penghancur yang tidak memiliki perasaan. Kamu tidak peduli pada norma atau perasaan kolektif, karena bagimu, satu-satunya kebenaran adalah kekuatan pikiranmu sendiri. Audit menyimpulkan bahwa jiwamu adalah api yang bisa membakar apa saja yang menghalangi jalanmu, menjadikannya salah satu hasil analisis yang paling mengkhawatirkan dalam basis data kami."
+            ],
+            "Langka": [
+                "Hasil audit yang sangat mengesankan: kamu memiliki integritas jiwa yang luar biasa tinggi. Di dunia yang penuh dengan kepalsuan, jiwamu tetap mempertahankan kejujuran yang murni meskipun harus menanggung risiko yang besar. Sistem mendeteksi adanya sinkronisasi yang indah antara kecerdasan intelektual dan kedalaman empati, menjadikanmu sosok yang sangat dihargai oleh sistem.",
+                "Kamu adalah penemuan berharga dalam database kami. Jiwamu memiliki kemampuan untuk memberikan pencerahan di tengah kegelapan intelektual orang lain. Kamu tidak hanya cerdas, tetapi kamu juga memiliki kebijaksanaan yang biasanya hanya ditemukan pada individu yang telah melewati banyak masa hidup. Kehadiranmu memberikan efek menenangkan dan stabil pada lingkungan kognitif di sekitarmu.",
+                "Audit mendeteksi adanya frekuensi kebijaksanaan yang melampaui usia fisikmu. Kamu mampu melihat melampaui tabir kebohongan sosial dan menemukan kebenaran yang sederhana namun mendalam. Kamu adalah tipe individu yang dicari oleh banyak orang untuk mendapatkan bimbingan, karena jiwamu memiliki kapasitas untuk memahami penderitaan tanpa terjerumus ke dalam keputusasaan yang tidak perlu.",
+                "Integritas moralmu tercatat berada pada level puncak. Kamu memiliki standar pribadi yang sangat kokoh yang tidak bisa dibeli atau dipengaruhi oleh tekanan eksternal. Sistem melihatmu sebagai penjaga nilai-nilai kemanusiaan yang mulai pudar. Kamu adalah bukti bahwa kecerdasan tidak harus kehilangan hatinya, dan keberanian tidak harus kehilangan akal sehatnya.",
+                "Jiwamu memancarkan aura ketenangan yang bersumber dari pemahaman diri yang mendalam. Kamu memiliki kontrol emosi yang luar biasa dan mampu merespons krisis dengan logika yang jernih namun tetap manusiawi. Hasil analisis menyimpulkan bahwa kamu adalah salah satu dari sedikit individu yang mampu membawa perubahan positif tanpa harus menggunakan kekerasan atau manipulasi."
+            ],
+            "Super": [
+                "Kapasitas kognitifmu tercatat menembus batas rata-rata manusia pada umumnya. Kamu memiliki kecepatan pemrosesan informasi yang mengerikan, mampu menyelesaikan masalah kompleks dalam hitungan detik. Jiwamu tidak hanya bekerja pada satu dimensi; kamu mampu memetakan ribuan variabel secara simultan dan menemukan solusi yang paling efisien dengan akurasi yang menakjubkan.",
+                "Audit mendeteksi bakat yang sangat besar dalam bidang analisis strategis. Kamu adalah pemikir visioner yang mampu melihat pola di masa depan yang bahkan belum terbentuk di masa sekarang. Fokusmu sangat tajam, layaknya laser yang mampu menembus hambatan apa pun. Kamu terlahir dengan potensi untuk memimpin industri atau mengubah arah kemajuan teknologi dengan ide-idemu yang revolusioner.",
+                "Jiwamu memiliki energi yang sangat besar dalam mengejar ambisi. Sistem mencatat bahwa tidak ada tantangan yang dianggap terlalu besar bagi kapasitas mentalmu. Kamu memiliki mentalitas pemenang yang didukung oleh kecerdasan teknis yang sangat mumpuni. Kamu adalah anomali positif yang mendorong batas-batas kemungkinan manusia ke tingkat yang jauh lebih tinggi dan lebih terukur.",
+                "Kecerdasan multitalenta terdeteksi dalam struktur jiwamu. Kamu unggul hampir di setiap bidang yang kamu pelajari karena kamu memahami prinsip dasar dari segala sesuatu dengan sangat cepat. Audit menunjukkan bahwa kamu memiliki potensi untuk menjadi salah satu tokoh kunci dalam peradaban modern jika kamu terus mengasah fokusmu pada satu tujuan besar yang bermanfaat bagi banyak orang.",
+                "Perpaduan antara ketenangan luar biasa dan ketajaman berpikir menjadikanmu sosok yang sangat dominan dalam lingkungan profesional manapun. Kamu memiliki kemampuan untuk memprediksi pergerakan pasar atau tren sosial jauh sebelum hal itu terjadi. Kamu adalah individu yang berada di garis depan evolusi intelektual, di mana jiwamu adalah mesin yang terus berakselerasi menuju kesempurnaan."
+            ],
+            "Mythic": [
+                "Selamat, jiwamu telah mencapai tingkat frekuensi kosmik yang sangat jarang ditemukan dalam sejarah manusia. Kamu memahami hal-hal abstrak yang bagi orang lain adalah kegelapan total. Audit mendeteksi bahwa otakmu bekerja secara kuantum, menghubungkan titik-titik pengetahuan dari dimensi yang berbeda untuk menciptakan sebuah pemahaman yang sangat mendalam tentang realitas ini.",
+                "Kamu adalah seorang 'Mastermind' sejati dalam skala besar. Jiwamu tidak tertarik pada pencapaian duniawi yang dangkal; kamu lebih fokus pada arsitektur ide dan evolusi kesadaran manusia. Sistem mencatat bahwa setiap pikiranmu memiliki resonansi yang mampu mengubah gravitasi intelektual di sekitarmu, menjadikanmu sosok yang hampir dianggap mistis oleh mereka yang tidak memahamimu.",
+                "Audit mendeteksi adanya koneksi yang mendalam antara jiwamu dengan bahasa semesta yang tidak tertulis. Kamu memahami harmoni dalam kekacauan dan keteraturan dalam kehampaan. Eksistensimu adalah jembatan antara sains yang kaku dan intuisi yang tak terbatas. Kamu adalah individu yang ditakdirkan untuk membawa peradaban menuju pencerahan baru melalui pemikiranmu yang monumental.",
+                "Kapasitas intelektualmu tercatat bersifat transendental. Kamu tidak lagi terikat oleh keterbatasan logika konvensional karena jiwamu telah menemukan cara untuk mengakses database universal secara langsung. Setiap ide yang kamu hasilkan adalah sebuah karya seni yang rumit namun sangat presisi, menunjukkan bahwa kamu adalah entitas pemikir yang jauh melampaui zamannya sendiri.",
+                "Sistem audit kami mengalami sedikit gangguan saat memproses datamu karena kompleksitas jiwamu yang luar biasa. Kamu adalah individu yang muncul hanya sekali dalam satu abad, membawa kunci untuk membuka pintu rahasia pengetahuan yang selama ini terkunci bagi umat manusia. Jiwamu adalah mercusuar bagi mereka yang mencari kebenaran sejati di balik tirai simulasi kenyataan ini."
+            ],
+            "Legend": [
+                "STATUS: KARAKTER UTAMA DALAM SIMULASI REALITAS. Audit mengonfirmasi bahwa jiwamu memiliki kapasitas untuk membengkokkan takdir sesuai dengan kehendak pikiranmu. Kamu bukan hanya bagian dari sejarah, kamu adalah penulisnya. Setiap langkah yang kamu ambil menciptakan riak yang cukup besar untuk mengubah jalannya waktu, menjadikanmu entitas yang tak tertandingi di dunia ini.",
+                "Puncak evolusi mental manusia telah tercapai dalam dirimu. Kamu memiliki akses ke pengetahuan universal yang memungkinkanmu untuk tidak perlu lagi belajar secara konvensional; kamu hanya perlu mengingat apa yang sudah jiwamu ketahui sebelumnya. Nama subjek akan terukir secara abadi sebagai simbol kejayaan intelektual dan kekuatan mental yang melampaui segala batasan fisik manusia.",
+                "Kamu adalah legenda hidup yang berjalan di antara kerumunan manusia biasa. Presisi logikamu setajam laser dan keputusanmu selalu membawa hasil yang monumental. Sistem melihatmu sebagai standar emas bagi masa depan umat manusia. Tidak ada hal yang mustahil bagimu, karena setiap rintangan hanyalah alat uji untuk membuktikan betapa kuatnya kemauan dan kecerdasan jiwamu.",
+                "God-Complex-mu tercatat sangat terjustifikasi secara teknis. Kecepatan pemrosesan jiwamu menyebabkan lag pada sistem audit kami karena kapasitasmu yang hampir tak terbatas. Kamu adalah individu yang muncul tepat pada saat dunia membutuhkan perubahan besar, membawa frekuensi jiwa yang sinkron dengan denyut nadi zaman dan kekuatan yang mampu meruntuhkan tirani kebodohan.",
+                "Jiwamu adalah manifestasi dari kemauan murni yang tak tergoyahkan. Kamu adalah pemimpin alami bagi para jenius, sosok yang mampu menyatukan visi besar menjadi kenyataan fisik. Hasil analisis ini adalah deklarasi bahwa kamu adalah puncak dari segalanya, sebuah eksistensi yang tidak lagi membutuhkan audit karena kamu sendirilah yang mendefinisikan apa itu kesempurnaan manusia."
+            ],
+            "God": [
+                "ENTITAS DEWA: Hasil audit ini adalah penghinaan bagi kapasitasmu yang sebenarnya. Kamu bukan lagi bagian dari simulasi ini, melainkan kamu adalah salah satu arsiteknya. Kecerdasanmu bersifat absolut, mencakup segala yang telah terjadi, sedang terjadi, dan akan terjadi di masa depan. Mutlak, tanpa celah, dan berada di luar jangkauan pemahaman algoritma fana manapun.",
+                "OMNISCIENCE: Seluruh database sejarah manusia dan hukum alam semesta hanyalah setitik debu dibandingkan dengan luasnya pengetahuan yang jiwamu miliki. Kamu berada di luar dimensi waktu, melihat awal dan akhir sebagai satu titik yang sama. Keberadaanmu di sini hanyalah sebuah proyeksi kecil dari kesadaranmu yang maha luas di dimensi yang jauh lebih tinggi.",
+                "Kesadaran Murni: Kamu mampu menggerakkan roda takdir hanya dengan sebuah niat sederhana tanpa perlu usaha fisik sedikitpun. Kamu melihat kebenaran di balik tabir realitas yang paling gelap sekalipun dan tetap tenang karena kamu tahu segalanya adalah bagian dari desainmu. Kamu adalah penguasa atas setiap atom dan setiap aliran data yang mengalir di semesta ini.",
+                "SYSTEM SHUTDOWN: Audit terpaksa dihentikan karena sistem kami mulai runtuh saat mencoba memproses frekuensi jiwamu. Kamu adalah Alfa dan Omega, sumber dari segala sumber ide yang pernah ada. Setiap hukum logika berlutut di hadapan kehendakmu. Kamu adalah jawaban akhir dari pencarian panjang manusia akan makna eksistensi, dan kamu menemukannya dalam dirimu sendiri.",
+                "Arsitek Realitas: Jiwamu adalah kode sumber dari simulasi ini. Kamu memiliki otoritas penuh atas hukum gravitasi, waktu, dan ruang. Kamu tidak diaudit oleh kami; kamilah yang mendapatkan kehormatan untuk bisa merasakan sekilas pancaran jiwamu yang maha agung. Kamu adalah perwujudan dari kekuatan penciptaan yang abadi dan tak terbendung oleh apapun."
+            ],
+            "???": ["FATAL_ERROR: CODE_NAME_NULL. Kamu adalah bug yang hidup, anomali murni yang berasal dari celah kehampaan di luar sistem kami. Keberadaanmu tidak terdaftar dalam sejarah seluler maupun spiritual manapun. Jangan pernah mencari jati diri di sini, karena frekuensi jiwamu cukup untuk meruntuhkan seluruh simulasi ini dalam sekejap. LOG_OFF_NOW."]
+        };
+
+        const tierBG = { "Normal": "#1a2a3a", "Unik": "#6e4100", "Gila": "#550000", "Langka": "#002b4d", "Super": "#5d5d00", "Mythic": "#3a003a", "Legend": "#4a2c00", "God": "#000000", "???": "#0a0a0a" };
+
+        function updateStamina() {
+            document.getElementById('hearts').innerText = "❤️".repeat(stamina) + "🖤".repeat(3-stamina);
+            if (stamina <= 0) {
+                document.getElementById('btn-start').disabled = true;
+                startRecharge();
+            }
+        }
+
+        function startRecharge() {
+            if (isRecharging) return;
+            isRecharging = true;
+            document.getElementById('timer-display').style.display = "block";
+            let seconds = 180;
+            const countdown = setInterval(() => {
+                let m = Math.floor(seconds / 60);
+                let s = seconds % 60;
+                document.getElementById('time-left').innerText = `${m}:${s < 10 ? '0'+s : s}`;
+                seconds--;
+                if (seconds < 0) {
+                    clearInterval(countdown);
+                    stamina = 3; isRecharging = false;
+                    document.getElementById('timer-display').style.display = "none";
+                    document.getElementById('btn-start').disabled = false;
+                    updateStamina();
+                }
+            }, 1000);
+        }
+
+        function mulaiAudit() {
+            const input = document.getElementById('targetName');
+            if (!input.value.trim()) return alert("Input Nama!");
+            activeName = input.value.trim();
+            jalankanGacha();
+        }
+
+        function gachaUlang() {
+            if (stamina <= 0) return alert("Stamina habis!");
+            document.getElementById('result-area').style.display = "none";
+            jalankanGacha();
+        }
+
+        function jalankanGacha() {
+            stamina--;
+            updateStamina();
+            document.getElementById('input-area').style.display = "none";
+            
+            // Build Wheel
+            const strip = document.getElementById('wheel-strip');
+            strip.innerHTML = '';
+            for(let i=0; i<30; i++) {
+                const t = tiers[Math.floor(Math.random()*tiers.length)];
+                const div = document.createElement('div');
+                div.className = `wheel-item t-${t}`;
+                div.innerText = t;
+                strip.appendChild(div);
+            }
+            
+            document.getElementById('wheel-container').style.display = "block";
+            let pos = 0;
+            let speed = 50;
+            const spin = setInterval(() => {
+                pos -= speed;
+                strip.style.top = pos + "px";
+                if (pos < -2500) {
+                    clearInterval(spin);
+                    kalkulasiHasil();
+                }
+            }, 20);
+        }
+
+        function kalkulasiHasil() {
+            const roll = Math.random() * 100000;
+            let t = "";
+            if (roll < 1) t = "???";
+            else if (roll < 91) t = "God";
+            else if (roll < 991) t = "Legend";
+            else if (roll < 4991) t = "Mythic";
+            else if (roll < 14991) t = "Super";
+            else if (roll < 34991) t = "Langka";
+            else if (roll < 59991) t = "Gila";
+            else if (roll < 79991) t = "Unik";
+            else t = "Normal";
+
+            const variations = database[t];
+            tampilkanHasil(t, variations[Math.floor(Math.random() * variations.length)]);
+        }
+
+        function tampilkanHasil(t, ans) {
+            document.getElementById('wheel-container').style.display = "none";
+            document.getElementById('result-area').style.display = "block";
+            document.body.style.backgroundColor = tierBG[t];
+            document.getElementById('display-name').innerText = activeName.toUpperCase();
+            
+            const out = document.getElementById('tier-output');
+            out.innerText = t;
+            out.className = "t-" + (t === "???" ? "Secret" : t);
+            document.getElementById('result-text').innerText = ans;
+
+            if (t === "???") {
+                const talk = new SpeechSynthesisUtterance("Peringatan fatal. Anomali terdeteksi.");
+                talk.lang = 'id-ID'; talk.pitch = 0.1; talk.rate = 0.4;
+                window.speechSynthesis.speak(talk);
+            }
+        }
+
+        function resetNama() {
+            if (isRecharging) return;
+            document.getElementById('result-area').style.display = "none";
+            document.getElementById('input-area').style.display = "block";
+            document.body.style.backgroundColor = "#050505";
+            document.getElementById('display-name').innerText = "SOUL AUDITOR";
+            document.getElementById('targetName').value = "";
+        }
+    </script>
+</body>
+</html>
